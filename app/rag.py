@@ -22,7 +22,7 @@ import threading
 from dataclasses import dataclass
 
 import numpy as np
-from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS, TfidfVectorizer
 
 from app import config
 
@@ -71,6 +71,7 @@ class PolicyVectorStore:
         self.char_vectorizer: TfidfVectorizer | None = None
         self.word_matrix = None
         self.char_matrix = None
+        self.corpus: list[str] = []
         self._lock = threading.Lock()
 
     def build(self) -> int:
@@ -89,25 +90,74 @@ class PolicyVectorStore:
 
         with self._lock:
             self.chunks = chunks
+            self.corpus = corpus
             self.word_vectorizer, self.word_matrix = word_vec, word_matrix
             self.char_vectorizer, self.char_matrix = char_vec, char_matrix
         return len(chunks)
 
-    def search(self, query: str, k: int = config.RAG_TOP_K) -> list[dict]:
-        """Return the k most similar clauses with their similarity score (0-1)."""
+    def keyword_scores(self, query: str) -> np.ndarray:
+        """TF-IDF cosine similarity of the query with every chunk (0..1)."""
         with self._lock:
             if self.word_vectorizer is None:
                 raise RuntimeError("Vector store not built yet")
             # TF-IDF vectors are L2-normalised, so a dot product = cosine similarity.
             word = (self.word_matrix @ self.word_vectorizer.transform([query]).T).toarray().ravel()
             char = (self.char_matrix @ self.char_vectorizer.transform([query]).T).toarray().ravel()
-            scores = 0.6 * word + 0.4 * char
-            best = np.argsort(-scores)[:k]
-            return [
-                {**self.chunks[i].to_dict(), "score": round(float(scores[i]), 3)}
-                for i in best
-                if scores[i] > 0.02
-            ]
+        return 0.6 * word + 0.4 * char
+
+    def dense_scores(self, query: str, llm) -> np.ndarray:
+        """Embedding cosine similarity (needs an LLM provider with an embeddings API)."""
+        chunk_vectors = llm.embed(self.corpus)          # cached after the first time
+        query_vector = llm.embed([query])[0]
+        return chunk_vectors @ query_vector
+
+    def search(self, query: str, k: int = config.RAG_TOP_K, method: str = "tfidf", alpha: float = 0.5,
+               threshold: float = 0.02, llm=None) -> list[dict]:
+        """Return the k most similar clauses.
+
+        method: "tfidf"  - keyword match (exact words / letter groups)
+                "dense"  - meaning match with embeddings ("cab" ~ "taxi")
+                "hybrid" - alpha * dense + (1 - alpha) * keyword (both scaled to 0..1)
+        """
+        keyword = self.keyword_scores(query)
+        dense = self.dense_scores(query, llm) if method in ("dense", "hybrid") else None
+        if method == "tfidf":
+            scores = keyword
+        elif method == "dense":
+            scores = dense
+        else:
+            scale = lambda v: v / v.max() if v.max() > 0 else v  # noqa: E731
+            scores = alpha * scale(np.clip(dense, 0, None)) + (1 - alpha) * scale(keyword)
+        best = np.argsort(-scores)[:k]
+        hits = []
+        for i in best:
+            if scores[i] < threshold:
+                continue
+            hit = {**self.chunks[i].to_dict(), "score": round(float(scores[i]), 3),
+                   "keyword_score": round(float(keyword[i]), 3)}
+            if dense is not None:
+                hit["dense_score"] = round(float(dense[i]), 3)
+            hits.append(hit)
+        return hits
+
+    def explain(self, query: str) -> dict:
+        """Show how text becomes a vector: tokens -> stop words removed -> TF-IDF weights."""
+        tokens = re.findall(r"(?u)\b\w\w+\b", query.lower())
+        kept = [t for t in tokens if t not in ENGLISH_STOP_WORDS]
+        with self._lock:
+            vec = self.word_vectorizer.transform([query])
+            names = self.word_vectorizer.get_feature_names_out()
+        weights = sorted(((names[j], round(float(vec[0, j]), 3)) for j in vec.nonzero()[1]),
+                         key=lambda t: -t[1])
+        return {
+            "tokens": tokens,
+            "removed_stop_words": [t for t in tokens if t in ENGLISH_STOP_WORDS],
+            "kept": kept,
+            "bigrams": [f"{a} {b}" for a, b in zip(kept, kept[1:])],
+            "vector": [{"term": t, "weight": w} for t, w in weights[:15]],
+            "vocabulary_size": len(names),
+            "unknown_words": [t for t in kept if t not in set(names)],
+        }
 
     def get(self, clause_id: str) -> dict | None:
         for chunk in self.chunks:
