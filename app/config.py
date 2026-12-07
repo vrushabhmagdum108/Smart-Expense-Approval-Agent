@@ -4,6 +4,7 @@ Central settings for the project.
 Everything that you may want to change (LLM provider, model, limits)
 lives here or in the .env file, so the agents never hide magic numbers.
 """
+import logging
 import os
 from pathlib import Path
 
@@ -33,6 +34,9 @@ DEFAULT_MODELS = {
     "ollama": "llama3.1",
 }
 
+# Embedding models for dense retrieval (only these providers offer embeddings).
+EMBED_MODELS = {"gemini": "gemini-embedding-001", "openai": "text-embedding-3-small", "ollama": "nomic-embed-text"}
+
 # Allowed expense categories (the Intake Agent must pick one) and a short
 # description of each. The description is added to the RAG search query so
 # the right policy section is found even if the claim uses other words.
@@ -54,3 +58,18 @@ FX_TO_INR = {"INR": 1.0, "USD": 84.0, "EUR": 90.0, "GBP": 106.0, "AED": 22.9, "S
 
 # How many policy chunks the RAG step sends to the LLM.
 RAG_TOP_K = 4
+
+
+def setup_logging() -> None:
+    """Log to the console and to data/app.log (one line per agent step / LLM call)."""
+    root = logging.getLogger()
+    if any(getattr(h, "_expense_app", False) for h in root.handlers):
+        return
+    fmt = logging.Formatter("%(asctime)s  %(levelname)-7s %(name)-12s %(message)s", "%Y-%m-%d %H:%M:%S")
+    file_handler = logging.FileHandler(DATA_DIR / "app.log", encoding="utf-8")
+    console = logging.StreamHandler()
+    for handler in (file_handler, console):
+        handler.setFormatter(fmt)
+        handler._expense_app = True
+        root.addHandler(handler)
+    root.setLevel(logging.INFO)
