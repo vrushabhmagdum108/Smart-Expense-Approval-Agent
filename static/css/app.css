@@ -106,7 +106,7 @@ button { font: inherit; cursor: pointer }
 .kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 0 5px; background: #fff }
 
 label.lbl { display: block; font-weight: 600; font-size: 13px; margin: 12px 0 6px; color: var(--ink-2) }
-input[type=text], input[type=search], input[type=number], textarea, select {
+input[type=text], input[type=password], input[type=search], input[type=number], textarea, select {
   width: 100%; font: inherit; font-size: 14px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink) }
 textarea { resize: vertical; min-height: 96px }
 input:focus, textarea:focus, select:focus { outline: 3px solid rgba(99, 102, 241, .18); border-color: var(--brand-2) }
