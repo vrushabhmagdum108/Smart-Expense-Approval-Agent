@@ -9,6 +9,14 @@ $("#modal").addEventListener("click", e => { if (e.target.id === "modal") closeM
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeModal(); });
 $$(".nav-item").forEach(b => b.onclick = () => showPage(b.dataset.page));
 $("#llmStatus").onclick = openSetup;
+$("#csvLink").onclick = e => {
+  if (!App.online) return;
+  e.preventDefault();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([Engine.csv()], {type: "text/csv;charset=utf-8"}));
+  a.download = `expense_claims_${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+};
+if (App.online) { $("#setupBtn").innerHTML = `${ic("lock")}API keys`; }
 $("#setupBtn").onclick = openSetup;
 
 hydrateIcons();

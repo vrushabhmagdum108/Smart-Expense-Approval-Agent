@@ -141,6 +141,11 @@ async function submitClaim() {
   $("#liveFlow").scrollIntoView({behavior: "smooth", block: "start"});
   const checkpoints = [];
   try {
+    if (App.online) {      // GitHub Pages: run the agents in the browser
+      const body = {text, employee: $("#empInput").value.trim(), receipt_attached: $("#receiptBox").checked, settings: structuredClone(settings)};
+      for await (const ev of Engine.pipeline(body)) handleEvent(ev, checkpoints);
+      return;
+    }
     const res = await fetch("/api/claims/stream", {method: "POST", headers: {"Content-Type": "application/json"},
       body: JSON.stringify({text, employee: $("#empInput").value.trim(), receipt_attached: $("#receiptBox").checked, settings})});
     if (!res.ok) { let m = res.statusText; try { const b = await res.json(); m = typeof b.detail === "string" ? b.detail : JSON.stringify(b.detail); } catch {} throw new Error(m); }

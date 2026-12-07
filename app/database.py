@@ -49,25 +49,28 @@ def count_claims() -> int:
         return conn.execute("SELECT COUNT(*) FROM claims").fetchone()[0]
 
 
+# Sample past claims: (employee, text, amount INR, vendor, days ago, category).
+# Dates are relative to today so the demo never ages.
+SEED_ROWS = [
+    ("Rahul Sharma", "Uber ride to client office", 450, "Uber", 20, "travel"),
+    ("Rahul Sharma", "Uber ride airport to hotel", 620, "Uber", 15, "travel"),
+    ("Rahul Sharma", "Ola cab to site visit", 380, "Ola", 8, "travel"),
+    ("Rahul Sharma", "Lunch during Pune site visit", 900, "Vaishali Restaurant", 14, "meals"),
+    ("Rahul Sharma", "Dinner while travelling", 1100, "Barbeque Nation", 6, "meals"),
+    ("Priya Patel", "IndiGo flight Mumbai to Bengaluru", 6200, "IndiGo", 10, "travel"),
+    ("Priya Patel", "Hotel 2 nights Bengaluru", 9000, "Lemon Tree Hotel", 9, "lodging"),
+    ("Priya Patel", "Notion team plan monthly", 1600, "Notion", 25, "software"),
+    ("Amit Verma", "Printer paper and pens", 750, "Staples", 12, "office_supplies"),
+    ("Amit Verma", "Client lunch with 2 people from Tata", 2800, "Mainland China", 18, "client_entertainment"),
+    ("Amit Verma", "Train ticket Delhi to Jaipur AC 2-tier", 1450, "IRCTC", 5, "travel"),
+]
+
+
 def seed_history() -> None:
-    """Sample past claims (dates are relative to today so the demo never ages)."""
     today = date.today()
-    d = lambda days: (today - timedelta(days=days)).isoformat()  # noqa: E731
-    rows = [
-        ("Rahul Sharma", "Uber ride to client office", 450, "Uber", d(20), "travel"),
-        ("Rahul Sharma", "Uber ride airport to hotel", 620, "Uber", d(15), "travel"),
-        ("Rahul Sharma", "Ola cab to site visit", 380, "Ola", d(8), "travel"),
-        ("Rahul Sharma", "Lunch during Pune site visit", 900, "Vaishali Restaurant", d(14), "meals"),
-        ("Rahul Sharma", "Dinner while travelling", 1100, "Barbeque Nation", d(6), "meals"),
-        ("Priya Patel", "IndiGo flight Mumbai to Bengaluru", 6200, "IndiGo", d(10), "travel"),
-        ("Priya Patel", "Hotel 2 nights Bengaluru", 9000, "Lemon Tree Hotel", d(9), "lodging"),
-        ("Priya Patel", "Notion team plan monthly", 1600, "Notion", d(25), "software"),
-        ("Amit Verma", "Printer paper and pens", 750, "Staples", d(12), "office_supplies"),
-        ("Amit Verma", "Client lunch with 2 people from Tata", 2800, "Mainland China", d(18), "client_entertainment"),
-        ("Amit Verma", "Train ticket Delhi to Jaipur AC 2-tier", 1450, "IRCTC", d(5), "travel"),
-    ]
     with connect() as conn:
-        for emp, text, amt, vendor, exp_date, cat in rows:
+        for emp, text, amt, vendor, days_ago, cat in SEED_ROWS:
+            exp_date = (today - timedelta(days=days_ago)).isoformat()
             conn.execute(
                 """INSERT INTO claims (created_at, employee, raw_text, amount_inr, vendor,
                    expense_date, category, decision, status, risk_score, source, result_json)
