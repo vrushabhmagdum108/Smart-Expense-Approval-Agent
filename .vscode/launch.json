@@ -1,0 +1,33 @@
+{
+  // Press F5 in VS Code. Put breakpoints in app/agents/*.py to watch each agent think.
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Run the app (debug)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "uvicorn",
+      "args": ["app.main:app", "--host", "127.0.0.1", "--port", "8000"],
+      "cwd": "${workspaceFolder}",
+      "justMyCode": true
+    },
+    {
+      "name": "Run the tests (debug)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pytest",
+      "args": ["-q"],
+      "cwd": "${workspaceFolder}",
+      "justMyCode": true
+    },
+    {
+      "name": "Run one claim in the terminal (debug)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "app.cli",
+      "args": ["--employee", "Rahul Sharma", "Uber from office to client site yesterday, Rs 640, receipt attached"],
+      "cwd": "${workspaceFolder}",
+      "justMyCode": true
+    }
+  ]
+}
