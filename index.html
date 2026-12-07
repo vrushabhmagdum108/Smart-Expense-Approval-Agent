@@ -251,7 +251,7 @@
         <select id="statusFilter"><option value="">All statuses</option><option>PENDING_REVIEW</option><option>APPROVED</option>
           <option>REJECTED</option><option>NEEDS_INFO</option></select>
         <div style="margin-left:auto" class="row">
-          <a class="btn ghost sm" href="/api/claims.csv"><i data-ic="download"></i>Export CSV</a>
+          <a class="btn ghost sm" href="/api/claims.csv" id="csvLink"><i data-ic="download"></i>Export CSV</a>
           <button class="btn ghost sm" id="refreshClaims"><i data-ic="refresh"></i>Refresh</button>
           <button class="btn ghost sm" id="resetDemo"><i data-ic="undo"></i>Reset demo data</button>
         </div>
@@ -343,6 +343,9 @@
 
 <div class="modal hidden" id="modal"><div class="card" id="modalBody"></div></div>
 
+<script src="static/js/engine/config.js"></script>
+<script src="static/js/engine/data.js"></script>
+<script src="static/js/engine/engine.js"></script>
 <script src="static/js/core.js"></script>
 <script src="static/js/flow.js"></script>
 <script src="static/js/cards.js"></script>

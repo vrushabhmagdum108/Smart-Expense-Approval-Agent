@@ -7,9 +7,12 @@ const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "
 const inr = n => (n === null || n === undefined || n === "") ? "–" : "₹" + Number(n).toLocaleString("en-IN", {maximumFractionDigits: 2});
 const fmtMs = ms => ms >= 1000 ? (ms / 1000).toFixed(1) + " s" : Math.round(ms) + " ms";
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const App = {health: null};
+const App = {health: null,
+  /* Online = GitHub Pages (no Python server): the agents run in the browser (engine.js). */
+  online: location.hostname.endsWith("github.io") || location.protocol === "file:" || new URLSearchParams(location.search).has("online")};
 
 async function api(path, opts = {}) {
+  if (App.online) return Engine.handle(opts.method || "GET", path, opts.body ? JSON.parse(opts.body) : null);
   const res = await fetch(path, {headers: {"Content-Type": "application/json"}, ...opts});
   if (!res.ok) {
     let msg = res.statusText;
@@ -142,7 +145,7 @@ async function checkHealth() {
     const ok = h.llm.configured;
     $("#llmDot").className = "dot " + (ok ? "on" : "off");
     $("#llmName").textContent = ok ? `${h.llm.provider} · ${h.llm.model}` : `No key for ${h.llm.provider}`;
-    $("#llmSub").textContent = ok ? "click to test connection" : "click to set up";
+    $("#llmSub").textContent = App.online ? (ok ? "online · click for API keys" : "click to add an API key") : ok ? "click to test connection" : "click to set up";
     $("#appVersion").textContent = `v${h.version} · ${h.policy_clauses} policy clauses`;
     $("#kpiClauses").textContent = h.policy_clauses;
     $("#kpiClaims").textContent = h.claims;
@@ -157,6 +160,7 @@ async function checkHealth() {
 }
 
 function openSetup() {
+  if (App.online) return openKeys();
   const h = App.health;
   const rows = (h?.providers || []).map(p => `<tr><td><b>${esc(p.provider)}</b></td><td class="mono small">${esc(p.default_model)}</td>
       <td>${p.configured ? '<span class="pill ok">key found</span>' : '<span class="pill gray">no key</span>'}</td>
@@ -182,13 +186,48 @@ function openSetup() {
     <h4 class="mt">Supported providers</h4>
     <div style="overflow:auto"><table><tr><th>Provider</th><th>Default model</th><th>Status</th><th>Parameters</th><th>Embeddings</th></tr>${rows}</table></div>
     <p class="tiny muted mt-s">If a default model is retired, the app picks an available one automatically. You can choose the provider per run in Run settings.</p>`);
+  wireTest({});
+}
+
+function wireTest(bodyFn) {
   $("#testConnBtn").onclick = async () => {
     const out = $("#testConnOut");
     out.innerHTML = `<span class="pill gray">testing…</span>`;
     try {
-      const r = await api("/api/llm/test", {method: "POST", body: JSON.stringify({})});
+      const r = await api("/api/llm/test", {method: "POST", body: JSON.stringify(typeof bodyFn === "function" ? bodyFn() : bodyFn)});
       out.innerHTML = `<span class="pill ok">${ic("check")} Connected</span> ${esc(r.provider)} / <b>${esc(r.model)}</b> answered in ${fmtMs(r.ms)} using ${r.tokens} tokens.`;
       checkHealth();
     } catch (e) { out.innerHTML = `<div class="banner bad">${ic("alert")}<div>${esc(e.message)}</div></div>`; }
   };
+}
+
+/* online version: API keys are typed in the page and stored only in this browser */
+function openKeys() {
+  const K = Engine.keys, row = (p, label, url) => `<label class="lbl">${label} API key <span class="tiny muted">${esc(K.source(p))}</span></label>
+    <div class="row" style="flex-wrap:nowrap"><input type="password" id="key-${p}" placeholder="${K.get(p) ? "•••••••• (set) - paste to replace" : "paste your key"}" autocomplete="off">
+    <button class="btn ghost sm" type="button" onclick="const i=$('#key-${p}');i.type=i.type==='password'?'text':'password'">${ic("eye")}</button></div>
+    <div class="tiny muted mt-s">Free key: <a href="${url}" target="_blank" rel="noopener">${url.replace("https://", "")}</a></div>`;
+  openModal(`<div class="card-head"><div><div class="eyebrow">Online version</div><h2 style="margin:0">API keys</h2>
+      <div class="sub">The agents run in your browser and call the LLM directly. Your key is saved only in this browser (never uploaded).</div></div>
+      <div class="right"><button class="btn ghost sm" onclick="closeModal()">${ic("x")}Close</button></div></div>
+    <div class="grid g2">
+      <div>${row("gemini", "Gemini", "https://aistudio.google.com/apikey")}${row("groq", "Groq", "https://console.groq.com/keys")}
+        <label class="lbl">Use this provider</label>
+        <div class="seg" id="provSeg">${["gemini", "groq"].map(p => `<button data-p="${p}" class="${K.provider() === p ? "on" : ""}">${p === "gemini" ? "Gemini" : "Groq"}</button>`).join("")}</div>
+        <div class="row mt"><button class="btn" id="saveKeys">${ic("check")}Save &amp; test</button><button class="btn ghost" id="clearKeys">${ic("x")}Clear my saved keys</button></div>
+      </div>
+      <div class="card flat" style="background:var(--soft)"><div class="eyebrow">Connection test</div>
+        <p class="small muted">One tiny real call with the selected provider.</p>
+        <button class="btn ghost" id="testConnBtn">${ic("zap")}Test connection</button><div id="testConnOut" class="mt-s small"></div>
+        <div class="banner info mt">${ic("info")}<div class="small">Groq may block direct browser calls; if so, use Gemini here or Groq with <code>run.bat</code> on your PC.
+          Dense/hybrid RAG search is available in the local version.</div></div></div>
+    </div>`);
+  $$("#provSeg button").forEach(b => b.onclick = () => { K.setProvider(b.dataset.p); $$("#provSeg button").forEach(x => x.classList.toggle("on", x === b)); checkHealth(); });
+  wireTest(() => ({provider: K.provider()}));
+  $("#saveKeys").onclick = () => {
+    const upd = {};
+    ["gemini", "groq"].forEach(p => { const v = $(`#key-${p}`).value.trim(); if (v) upd[p] = v; });
+    K.save(upd); toast(Object.keys(upd).length ? "Key saved in this browser" : "Nothing to save"); checkHealth(); $("#testConnBtn").click();
+  };
+  $("#clearKeys").onclick = () => { K.clear(); toast("Saved keys removed from this browser"); closeModal(); checkHealth(); };
 }
