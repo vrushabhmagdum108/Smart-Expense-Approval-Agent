@@ -1,235 +1,184 @@
-# 🧾 Smart Expense Approval Agent
+# 🧾 Smart Expense Approval Agent: a GenAI & Agentic AI learning lab
 
-**4 AI agents + RAG working as a team to approve company expense claims.**
+**A team of AI agents + RAG that approves company expense claims, with a web app that explains and
+visualises every step, and 20+ sliders/toggles to learn GenAI and Agentic AI concepts hands-on.**
 
-A small but complete **Agentic AI** demo project in plain Python (no LangChain / CrewAI),
-with a web page that **explains and visualises** every step live.
+Plain Python + FastAPI (no LangChain / CrewAI), so nothing is hidden.
 
 ---
 
 ## 1. The problem (in simple words)
 
-Every company gets many expense claims like
-*"I spent ₹5,000 on a flight for a client meeting, please pay me back."*
+Companies receive many claims like *"I spent ₹5,000 on a flight for a client meeting, please pay me back."*
+A Finance person must **read** it, **check the rules**, **look for fraud** and **decide**, which is slow, inconsistent and easy to cheat.
 
-Today a person in Finance has to:
-
-1. **Read** the claim (amount, vendor, date, category)
-2. **Check the rules** in the policy documents
-3. **Look for fraud** (claimed before? amount looks strange?)
-4. **Decide**: approve, reject or send to a manager, and explain why
-
-This is slow, boring and error-prone.
-
-**Our solution:** an AI team of 4 agents that reads any claim written in plain words, checks it
-against the real company policy (RAG), checks it for fraud, and decides
-**APPROVE / REJECT / ESCALATE / NEEDS_INFO**, always with a reason. Risky claims still go to a human.
-
-Nothing is hard-coded: type any expense in your own words, or add new policy documents. The agents reason about whatever you give them.
+**Solution:** a team of AI agents reads any claim written in plain words, checks it against the real company
+policy (RAG), investigates fraud, and decides **APPROVE / REJECT / ESCALATE / NEEDS_INFO** with a reason,
+while guardrails and a human manager keep control.
 
 ---
 
-## 2. How it works
+## 2. The agent graph
 
 ```
- Employee claim (free text)
-          │
-          ▼
- ┌──────────────────┐
- │ 1. Intake Agent  │  LLM turns text into structured JSON (amount, vendor, date, category…)
- └────────┬─────────┘
-          │            (2 and 3 run IN PARALLEL)
-    ┌─────┴──────────────────────┐
-    ▼                            ▼
- ┌───────────────────┐   ┌───────────────────┐
- │ 2. Policy Agent   │   │ 3. Fraud Agent    │
- │  RAG: search the  │   │  code checks past │
- │  policy, LLM      │   │  claims (SQLite)  │
- │  checks + cites   │   │  + LLM sanity     │
- │  clause IDs       │   │  check → risk 0-100│
- └─────────┬─────────┘   └─────────┬─────────┘
-           └────────────┬──────────┘
-                        ▼
-              ┌───────────────────┐
-              │ 4. Decision Agent │  LLM decides + GUARDRAILS in code double-check
-              └─────────┬─────────┘
-                        ▼
-      APPROVED / REJECTED / PENDING_REVIEW (manager) / NEEDS_INFO
+Claim text
+   │
+[0] Input Guard ─────── code: PII masking + prompt-injection check
+   │
+[1] Intake Agent ────── LLM → structured JSON (amount, vendor, date, category…)
+   │
+   ├── no amount? ───────────────────────────► NEEDS_INFO      (conditional edge)
+   │
+   ├──────────────────────┐                                    (parallel edges)
+[2] Policy Agent (RAG)  [3] Fraud Agent  ←── workflow mode OR ReAct agent (LLM picks tools)
+   │                      │
+   └──────────┬───────────┘
+[4] Decision Agent ──── LLM draft → (optional) reflection → guardrails in code
+   │
+[5] Judge (optional) ── LLM-as-a-judge scores the decision 1-5
+   │
+Saved with checkpoints → PENDING_REVIEW claims wait for a human manager
 ```
 
-| Agent | Job (one only) | Uses | File |
-|---|---|---|---|
-| 1. Intake | Understand the free text → structured data | LLM + cleaning code | `app/agents/intake_agent.py` |
-| 2. Policy | Check the claim against the written policy | **RAG** + LLM + citation check | `app/agents/policy_agent.py` |
-| 3. Fraud | Find warning signs, give a risk score | SQL/maths tools + LLM | `app/agents/fraud_agent.py` |
-| 4. Decision | Final decision + explanation | LLM + hard guardrails | `app/agents/decision_agent.py` |
-| Orchestrator | Runs the agents in order (2 + 3 in parallel) | Python threads | `app/orchestrator.py` |
-
-### RAG in one minute (used by Agent 2)
-
-**RAG = Retrieval-Augmented Generation:** *before the AI answers, find the right pages of the rule book and give only those to it.* It works like an open-book exam.
-
-1. **Split**: every policy file in `policies/` is cut into one chunk per clause (`## TRV-3: ...`)
-2. **Embed**: each chunk becomes a vector (TF-IDF on words + letter groups, see `app/rag.py`)
-3. **Search**: the claim becomes a vector too, and the closest chunks are found (cosine similarity)
-4. **Augment**: only the top clauses are pasted into the prompt
-5. **Generate + verify**: the LLM must cite clause IDs, and code removes any citation that was not retrieved
-
-> In production you would swap TF-IDF for neural embeddings (OpenAI / Gemini / sentence-transformers)
-> and a vector DB (FAISS / Chroma / pgvector). The flow stays exactly the same.
-
-### Guardrails (why the AI is never alone with money)
-
-After the Decision Agent answers, plain code checks it (`apply_guardrails`):
-
-- No valid amount → **NEEDS_INFO**
-- HIGH risk → can never be auto-approved → **ESCALATE**
-- Policy violation → cannot be auto-approved → **ESCALATE**
-- Above ₹10,000 (clause GEN-6) or the policy says a manager must approve → **ESCALATE**
-- MEDIUM risk → **ESCALATE** for a human to confirm
-
-The page shows whenever a guardrail changed the LLM's answer.
-
----
-
-## 3. Run it (Windows)
-
-### Option A: one click
-1. Install **Python 3.10+** from <https://www.python.org/downloads/> and tick **"Add python.exe to PATH"**.
-2. Get a **free** API key: [Google AI Studio (Gemini)](https://aistudio.google.com/apikey) or [Groq](https://console.groq.com/keys).
-3. Double-click **`run.bat`**.
-   - The first time, it creates `.venv`, installs everything and opens `.env` in Notepad.
-   - Paste your key (for example `GEMINI_API_KEY=AIza...`), then save and close Notepad.
-4. The browser opens **http://localhost:8000**.
-
-### Option B: manual (any OS)
-```bash
-python -m venv .venv
-.venv\Scripts\activate          # Mac/Linux: source .venv/bin/activate
-pip install -r requirements.txt
-copy .env.example .env          # Mac/Linux: cp .env.example .env   → then add your key
-python -m app.main              # open http://localhost:8000
-```
-
-### Choosing the LLM (`.env`)
-
-| Provider | `.env` lines | Cost |
+| Step | Job | File |
 |---|---|---|
-| Google Gemini | `LLM_PROVIDER=gemini` + `GEMINI_API_KEY=...` | free tier |
-| Groq | `LLM_PROVIDER=groq` + `GROQ_API_KEY=...` | free tier |
-| OpenAI | `LLM_PROVIDER=openai` + `OPENAI_API_KEY=...` | paid |
-| Anthropic | `LLM_PROVIDER=anthropic` + `ANTHROPIC_API_KEY=...` | paid |
-| Ollama (local) | `LLM_PROVIDER=ollama` (install Ollama, run `ollama pull llama3.1`) | free, offline |
-
-Leave `LLM_MODEL` empty. If a provider retires its default model, the app reads the provider's
-model list and **switches to an available model automatically** (you'll see a `[llm] ... switching to ...` line in the terminal).
+| 0 Guard | Mask PII, detect prompt injection (no LLM) | `app/agents/guard.py` |
+| 1 Intake | Free text → structured JSON | `app/agents/intake_agent.py` |
+| 2 Policy | RAG over the policy, cite clause IDs, verify citations | `app/agents/policy_agent.py` |
+| 3 Fraud | Risk score: fixed workflow **or** ReAct tool loop | `app/agents/fraud_agent.py` |
+| 4 Decision | Decide + reflection + guardrails | `app/agents/decision_agent.py` |
+| 5 Judge | LLM-as-a-judge quality scores | `app/agents/judge_agent.py` |
+| Orchestrator | The graph: routing, parallel, state checkpoints, streaming | `app/orchestrator.py` |
 
 ---
 
-## 4. Using the web page
+## 3. Concepts you can try (syllabus numbers)
 
-| Tab | What you do there |
+| Concept | Where / how to try it |
 |---|---|
-| **1 · The Problem** | The problem, before/after, and the 4-agent team |
-| **2 · How It Works** | Animated flow (press ▶ Play), click any box for a simple explanation, RAG explained, glossary, design choices |
-| **3 · Try It Live** | Type ANY expense. Watch the agents light up live. See each agent's output, the retrieved policy clauses with similarity scores, the fraud checks, the guardrails, plus **the exact prompt sent to the LLM** and the raw JSON |
-| **4 · History & Review** | All claims. Open a `PENDING_REVIEW` claim and approve or reject it as the manager (human-in-the-loop) |
-| **5 · Policy Library (RAG)** | Read the policies, **search them like the agent does**, and **add or edit a policy**, which is re-indexed instantly |
+| Tokenization, n-grams, TF-IDF, cosine similarity (3, 13, 15, 20) | **RAG lab**: see the query become tokens → vector → scores |
+| Temperature, Top-P, Top-K (54) | **LLM playground** sampling visualiser + **Run settings** sliders |
+| Max tokens, stop sequences (55) | Run settings / playground (set Max tokens = 128 to see a cut-off) |
+| Choosing a provider / model (62-64) | Run settings → Provider (Gemini, Groq, OpenAI, Claude, Ollama) |
+| Zero-shot / Few-shot / Chain-of-thought (65) | Run settings → Prompting technique; compare the **Prompt sent** tab |
+| Structured JSON output + self-repair (68) | Every agent; **Raw JSON** tab |
+| Tool calling, ReAct, workflow vs agent (69, 107-109) | Run settings → Fraud agent = **ReAct agent**: animated Thought → Action → Observation |
+| Hallucination guard + guardrails (70) | Citation check in the Policy card, guardrail boxes in the Decision card |
+| Prompt injection (71) | Example **"Prompt injection"**: detected, forced to human review |
+| PII masking (72) | Example **"PII inside"**: phone/e-mail/PAN masked before the LLM |
+| LLM-as-a-judge (74) | Run settings → LLM-as-a-judge |
+| Caching (75) | Run settings → Response caching, then run the same claim twice: 0 ms, 0 tokens |
+| Embeddings, dense vs keyword vs hybrid search (80-88) | RAG lab + Run settings → Search method, α, Top-K, threshold |
+| Query rewriting, LLM re-ranking (88) | Run settings → RAG toggles |
+| Reflection / self-critique (111) | Run settings → Reflection (draft → critique → final) |
+| State, checkpoints, time travel (LangGraph) | **State & checkpoints** card after every run |
+| Parallel / sequential / conditional workflows (LangGraph) | Run settings → Parallel, Conditional routing; example "Missing amount" |
+| Human-in-the-loop (LangGraph) | **Claims & review**: approve / reject escalated claims |
+| Streaming, FastAPI, logging, observability (124, 126, 130, 134) | Live streaming of agents, **LLM calls** tab, `data/app.log` |
 
-### Good things to try
-- `Uber from office to client site yesterday, ₹640, meeting with HDFC` → small and compliant → APPROVE
-- `Dinner for 3 with Infosys team at Taj, ₹14,500 incl. wine` → over the per-person limit + alcohol → ESCALATE
-- Employee **Priya Patel**: `IndiGo flight Mumbai to Bengaluru ₹6,200` → already in her history → duplicate → high risk
-- `Paid a traffic challan of ₹1,000` → never reimbursable (GEN-4) → REJECT
-- `ChatGPT Plus $20 this month` → USD converted to INR
-- `Lunch with a client` → no amount → NEEDS_INFO
-- Add a new policy in tab 5 (e.g. a mobile-bill rule), then submit a mobile bill claim. The agent uses the new rule.
-
-Sample employees with past claims: **Rahul Sharma, Priya Patel, Amit Verma**.
-"Reset demo data" in tab 4 restores the original history.
-
----
-
-## 5. Debugging and studying the code
-
-**VS Code** (settings included in `.vscode/`):
-1. Open the folder in VS Code, then select the interpreter `.venv` (Ctrl+Shift+P → *Python: Select Interpreter*).
-2. Put a breakpoint, for example in `app/agents/policy_agent.py` inside `run()`.
-3. Press **F5** and choose one of:
-   - **Run the app (debug)**: then submit a claim in the browser
-   - **Run one claim in the terminal (debug)**: no browser needed
-   - **Run the tests (debug)**
-
-**Terminal, one claim, no browser:**
-```bash
-python -m app.cli --employee "Priya Patel" --receipt "IndiGo flight Mumbai to Bengaluru, Rs 6200"
-python -m app.cli --json "Team dinner for 8 people, Rs 9,600"     # full JSON of every agent
-```
-
-**Tests** (they use a fake LLM, so no key or internet is needed):
-```bash
-python -m pytest -q
-```
-
-### Suggested reading order
-1. `app/orchestrator.py`: the whole flow in ~80 lines
-2. `app/agents/intake_agent.py` → `policy_agent.py` → `fraud_agent.py` → `decision_agent.py`
-3. `app/rag.py`: the vector store
-4. `app/llm.py`: how we talk to any LLM (retries, JSON repair, model fallback)
-5. `app/main.py`: the web API (Server-Sent Events stream each agent's result live)
-6. `static/index.html`: the page
+The **Concept map** page in the app lists all of them with an "Open" button.
 
 ---
 
-## 6. Project structure
+## 4. Run it (Windows)
+
+1. Install **Python 3.10+** from <https://www.python.org/downloads/> (tick **"Add python.exe to PATH"**).
+2. Get a **free** key: [Google AI Studio (Gemini)](https://aistudio.google.com/apikey) or [Groq](https://console.groq.com/keys).
+3. Double-click **`run.bat`**. The first time it installs everything and opens `.env` in Notepad. Set:
+   ```
+   LLM_PROVIDER=gemini
+   GEMINI_API_KEY=your-key
+   ```
+4. The browser opens **http://localhost:8000**. Click the status box (bottom-left), then **Test connection**.
+
+Manual start (any OS):
+```bash
+python -m venv .venv && .venv\Scripts\activate      # Mac/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+copy .env.example .env                               # then add your key
+python -m app.main
+```
+
+| Provider | `.env` | Notes |
+|---|---|---|
+| Gemini | `LLM_PROVIDER=gemini`, `GEMINI_API_KEY=…` | free tier, embeddings ✓ |
+| Groq | `LLM_PROVIDER=groq`, `GROQ_API_KEY=…` | free tier, very fast, no embeddings |
+| OpenAI | `LLM_PROVIDER=openai`, `OPENAI_API_KEY=…` | paid, embeddings ✓ |
+| Anthropic | `LLM_PROVIDER=anthropic`, `ANTHROPIC_API_KEY=…` | paid |
+| Ollama | `LLM_PROVIDER=ollama` | local & free (`ollama pull llama3.1`, `ollama pull nomic-embed-text`) |
+
+Leave `LLM_MODEL` empty: if a default model is retired, the app picks an available one automatically.
+If a model rejects a parameter (e.g. top_k), it is dropped automatically and the page tells you.
+
+---
+
+## 5. The web app
+
+| Page | What it is for |
+|---|---|
+| **Overview** | Problem, solution, the team, a 30-minute learning path |
+| **How it works** | Animated graph (▶ Play), click any box, agentic concepts, RAG in 5 steps, glossary |
+| **Concept map** | Every syllabus topic → where to try it |
+| **Live run** | Type any expense, tune the **Run settings**, watch the agents live. Each card has *Result / Prompt sent / LLM calls / Raw JSON* tabs; run summary with time + tokens; state time-travel |
+| **Claims & review** | Search, filter, export CSV, open any claim (full replay), approve/reject escalated ones |
+| **RAG lab** | Search the policy with keyword/dense/hybrid and sliders; see tokens → TF-IDF vector; edit/add policies (re-indexed instantly) |
+| **LLM playground** | Next-word sampling visualiser (real softmax/top-K/top-P maths) + run the same prompt N times on the real LLM |
+
+---
+
+## 6. Debugging & studying
+
+- **VS Code**: open the folder, choose the `.venv` interpreter, put a breakpoint in `app/agents/*.py`, press **F5**
+  (*Run the app*, *Run one claim in the terminal*, or *Run the tests*).
+- **Terminal, one claim:** `python -m app.cli --employee "Priya Patel" --receipt "IndiGo flight Mumbai to Bengaluru, Rs 6200"`
+- **Tests** (fake LLM, no key needed): `python -m pytest -q`, 45 tests
+- **Log file:** `data/app.log`, one line per agent and LLM call
+
+Suggested reading order: `orchestrator.py` → `agents/guard.py` → `intake_agent.py` → `policy_agent.py` + `rag.py` →
+`fraud_agent.py` (see `run_react`) → `decision_agent.py` → `judge_agent.py` → `llm.py` → `main.py` → `static/js/`.
+
+---
+
+## 7. Project structure
 
 ```
 ├── run.bat                  one-click start (Windows)
-├── requirements.txt
-├── .env.example             copy to .env and add your key
+├── requirements.txt  .env.example
 ├── app/
-│   ├── main.py              FastAPI web server + API
+│   ├── main.py              FastAPI server + API (streaming, RAG lab, playground)
+│   ├── orchestrator.py      the agent graph: routing, parallel, checkpoints
+│   ├── settings.py          every knob of the Run settings (validated)
+│   ├── llm.py               one client for 5 providers: params, retries, cache, embeddings
+│   ├── rag.py               policy vector store: keyword / dense / hybrid + explain
+│   ├── database.py          SQLite claims (agents' long-term memory)
 │   ├── cli.py               run one claim in the terminal
-│   ├── orchestrator.py      runs the 4 agents (2 + 3 in parallel), streams events
-│   ├── llm.py               one client for Gemini / OpenAI / Anthropic / Groq / Ollama
-│   ├── rag.py               policy vector store (split → embed → search)
-│   ├── database.py          SQLite claims history (+ sample data)
-│   ├── config.py            settings, categories, currency rates
-│   └── agents/
-│       ├── intake_agent.py
-│       ├── policy_agent.py
-│       ├── fraud_agent.py
-│       └── decision_agent.py
-├── policies/                company policy documents (Markdown), searched by RAG
-├── static/index.html        the web page (explanation + live flow)
-├── data/                    expenses.db is created here
-└── tests/                   22 tests with a fake LLM
+│   └── agents/              guard, intake, policy, fraud (+ReAct), decision, judge, prompting
+├── policies/                the knowledge base (Markdown), searched by RAG
+├── static/                  the web app (index.html, css/, js/)
+└── tests/                   45 tests with a fake LLM
 ```
 
 ---
 
-## 7. Troubleshooting
+## 8. Troubleshooting
 
 | Problem | Fix |
 |---|---|
-| Red badge "No API key" | Add your key to `.env`, then restart (Ctrl+C, then `run.bat`) |
-| `rejected the API key (HTTP 401/403)` | Key copied wrongly, or the wrong provider is set in `LLM_PROVIDER` |
-| `HTTP 429` | Free-tier rate limit. Wait a minute (the app already retries 3 times) |
-| `Model ... is not available` | Clear `LLM_MODEL` in `.env` (automatic choice) or set the suggested model |
-| `python is not recognized` | Reinstall Python and tick "Add python.exe to PATH" |
-| Port 8000 already in use | Set `PORT=8001` in `.env` and open http://localhost:8001 |
-| Want a clean start | Tab 4 → *Reset demo data*, or delete `data/expenses.db` |
+| Red status "No key" | Add your key to `.env`, restart `run.bat` |
+| `rejected the API key (401/403)` | Wrong key, or the wrong `LLM_PROVIDER` |
+| `rate limit (429)` | Free tier limit. Wait a minute (the app retries automatically). ReAct/reflection/judge use more calls |
+| `cut off because Max tokens…` | Increase Max tokens in Run settings |
+| Dense search error with Groq/Anthropic | They have no embeddings API. Use Keyword, or switch provider to Gemini |
+| Port 8000 busy | `PORT=8001` in `.env` |
+| Clean start | Claims & review → *Reset demo data* |
 
 ---
 
-## 8. Interview talking points
+## 9. Interview talking points
 
-- **Why multi-agent?** One job per agent: easier to test, debug, swap the model per agent and explain.
-- **Why parallel?** Policy and Fraud don't depend on each other, which cuts latency.
-- **Why RAG instead of putting the policy in the prompt?** Real policies are huge. RAG is cheaper and faster, the answers are grounded and cite clauses, and the policy can be updated without code changes.
-- **Hallucination control:** structured JSON outputs, citations checked against retrieved clauses, JSON self-repair, temperature 0.
-- **Safety:** deterministic guardrails after the LLM, plus human-in-the-loop for risky or large claims.
-- **Hybrid design:** code for exact maths and lookups, LLM for language and judgement.
-- **Observability:** every prompt, output, score and timing is visible in the UI.
-- **Next steps for production:** neural embeddings + vector DB, OCR for receipt images, auth/roles,
-  audit log, evaluation set to measure decision accuracy, async LLM calls, per-agent model choice.
+- **Multi-agent + orchestrator** with one job per agent; **parallel** and **conditional** edges; **shared state + checkpoints**.
+- **Workflow vs agent**: the same fraud task as fixed code steps *and* as a ReAct agent, with a step limit and a safe fallback.
+- **Grounded RAG**: clause citations verified against retrieved chunks; hybrid search, query rewriting, re-ranking.
+- **Safety in depth**: PII masking → injection detection → guardrails in code → human-in-the-loop → LLM-as-a-judge.
+- **Reliability**: JSON self-repair, retries with back-off, automatic model fallback, unsupported-parameter fallback.
+- **Observability**: per-agent latency, tokens, cache hits and parameters sent; log file; streaming UI.
