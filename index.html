@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Expense Approval Agent · GenAI &amp; Agentic AI Lab</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%234f46e5%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22><path d=%22M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z%22/><path d=%22M8 8h8M8 12h8M8 16h5%22/></svg>">
+<link rel="stylesheet" href="static/css/app.css">
+</head>
+<body>
+<div class="app">
+
+<!-- ================================================================ SIDEBAR -->
+<aside class="sidebar">
+  <div class="brand">
+    <div class="logo"><i data-ic="receipt"></i></div>
+    <div><b>Expense Approval Agent</b><span>GenAI &amp; Agentic AI Lab</span></div>
+  </div>
+  <div class="nav-groups">
+    <div class="nav-group">
+      <div class="label">Learn</div>
+      <button class="nav-item" data-page="overview"><i data-ic="home"></i>Overview</button>
+      <button class="nav-item" data-page="how"><i data-ic="flow"></i>How it works</button>
+      <button class="nav-item" data-page="concepts"><i data-ic="map"></i>Concept map</button>
+    </div>
+    <div class="nav-group">
+      <div class="label">Run</div>
+      <button class="nav-item" data-page="run"><i data-ic="play"></i>Live run<span class="tag">LIVE</span></button>
+      <button class="nav-item" data-page="claims"><i data-ic="list"></i>Claims &amp; review</button>
+    </div>
+    <div class="nav-group">
+      <div class="label">Labs</div>
+      <button class="nav-item" data-page="rag"><i data-ic="search"></i>RAG lab</button>
+      <button class="nav-item" data-page="playground"><i data-ic="sliders"></i>LLM playground</button>
+    </div>
+  </div>
+  <div class="side-foot">
+    <button class="llm-status" id="llmStatus" title="Click for setup and connection test">
+      <span class="dot" id="llmDot"></span>
+      <span><span id="llmName">Checking LLM…</span><small id="llmSub">click to test connection</small></span>
+    </button>
+    <div class="mt-s tiny" id="appVersion"></div>
+  </div>
+</aside>
+
+<!-- ================================================================ MAIN -->
+<div class="main">
+  <header class="topbar">
+    <div><div class="crumb" id="crumb">Learn</div><h1 id="pageTitle">Overview</h1></div>
+    <div class="actions">
+      <button class="btn ghost sm" id="setupBtn"><i data-ic="plug"></i>Connect LLM</button>
+      <button class="btn sm" data-goto="run"><i data-ic="play"></i>Try it live</button>
+    </div>
+  </header>
+
+  <div class="content">
+
+  <!-- ============================================================ OVERVIEW -->
+  <section class="page" id="page-overview">
+    <div class="hero">
+      <div>
+        <div class="eyebrow">Problem statement</div>
+        <h2>Checking expense claims by hand is slow, inconsistent and easy to cheat.</h2>
+        <p class="lead">Every company receives claims like <i>"I spent ₹5,000 on a flight for a client meeting, please pay me back."</i>
+          Today a person in Finance reads every one, checks the rule book, looks for fraud and decides.</p>
+        <div class="row mt">
+          <button class="btn lg" data-goto="run"><i data-ic="play"></i>Run a claim</button>
+          <button class="btn ghost lg" data-goto="how"><i data-ic="flow"></i>See how it works</button>
+        </div>
+      </div>
+      <div>
+        <div class="grid g2">
+          <div class="kpi"><div class="v">4 + 2</div><div class="l">AI agents + guard &amp; judge</div></div>
+          <div class="kpi"><div class="v" id="kpiClauses">–</div><div class="l">policy clauses in the RAG index</div></div>
+          <div class="kpi"><div class="v">20+</div><div class="l">knobs to learn GenAI concepts</div></div>
+          <div class="kpi"><div class="v" id="kpiClaims">–</div><div class="l">claims in the database</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid g2 mt">
+      <div class="card">
+        <div class="eyebrow">What Finance does today</div>
+        <ol class="steps mt-s">
+          <li><b>Reads</b> the claim: amount, vendor, date, category</li>
+          <li><b>Checks the rules</b> in long policy documents</li>
+          <li><b>Looks for fraud</b>: claimed before? strange amount?</li>
+          <li><b>Decides</b>: approve, reject or send to a manager, and explains why</li>
+        </ol>
+      </div>
+      <div class="card">
+        <div class="eyebrow">Our solution in one line</div>
+        <p class="oneliner mt-s">A team of AI agents reads any claim written in plain words, checks it against the real
+          company policy with RAG, investigates fraud, and decides Approve / Reject / Escalate / Needs-info with a reason, while
+          guardrails and a human keep control.</p>
+        <div class="compare mt">
+          <div class="box before"><b>Manual</b><ul class="small"><li>Days to get paid</li><li>Rules applied differently</li><li>Duplicates slip through</li></ul></div>
+          <div class="box after"><b>With agents</b><ul class="small"><li>Seconds per claim</li><li>Same written policy every time</li><li>Clear reason + clause cited</li></ul></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card mt">
+      <div class="card-head"><div><div class="eyebrow">Meet the team</div><h3>One job per agent</h3></div></div>
+      <div class="team" id="teamCards"></div>
+    </div>
+
+    <div class="card mt">
+      <div class="card-head"><div><div class="eyebrow">How to learn with this app</div><h3>Suggested path (about 30 minutes)</h3></div></div>
+      <div class="grid g4">
+        <div class="concept"><h4><span class="topic-num">1</span>Watch the flow</h4><p class="small muted">Open <b>How it works</b> and press Play. Click every box.</p></div>
+        <div class="concept"><h4><span class="topic-num">2</span>Run real claims</h4><p class="small muted">In <b>Live run</b> try the examples. Open the Prompt and State tabs.</p></div>
+        <div class="concept"><h4><span class="topic-num">3</span>Turn the knobs</h4><p class="small muted">Change temperature, top-K, ReAct, reflection… and run the same claim again.</p></div>
+        <div class="concept"><h4><span class="topic-num">4</span>Use the labs</h4><p class="small muted"><b>RAG lab</b> and <b>LLM playground</b> isolate one concept at a time.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================ HOW IT WORKS -->
+  <section class="page" id="page-how">
+    <div class="card">
+      <div class="card-head">
+        <div><div class="eyebrow">The graph</div><h2 style="margin:0">How a claim travels through the agents</h2>
+          <div class="sub">Click any box for a simple explanation. Press Play to watch one claim move step by step.</div></div>
+        <div class="right"><button class="btn" id="playBtn"><i data-ic="play"></i>Play the flow</button></div>
+      </div>
+      <div class="flow-wrap" id="howFlow"></div>
+      <div class="flow-legend"><span><i style="border-color:#cfd4e0"></i>normal edge</span><span><i style="border-color:#cfd4e0;border-top-style:dashed"></i>data / optional</span>
+        <span><i style="border-color:#4f46e5"></i>running</span><span><i style="border-color:#059669"></i>done</span></div>
+      <div class="caption" id="howCaption"></div>
+      <div class="explain-box" id="howExplain"></div>
+    </div>
+
+    <div class="card mt">
+      <div class="card-head"><div><div class="eyebrow">Agentic AI concepts used here</div><h3>What makes this "agentic"</h3></div></div>
+      <div class="grid g3">
+        <div class="concept"><h4><i data-ic="flow"></i>Workflow vs Agent</h4><p class="small">A <b>workflow</b> follows fixed steps written in code. An <b>agent</b> lets the LLM choose the next step. Switch the Fraud agent between both in Run settings.</p>
+          <div class="mini-diagram"><span>Fixed: A</span><b>→</b><span>B</span><b>→</b><span>C</span></div></div>
+        <div class="concept"><h4><i data-ic="repeat"></i>ReAct loop</h4><p class="small">The agent repeats <b>Thought → Action (tool) → Observation</b> until it can give a Final Answer.</p>
+          <div class="mini-diagram"><span>Thought</span><b>→</b><span>Action</span><b>→</b><span>Observation</span><b>↺</b></div></div>
+        <div class="concept"><h4><i data-ic="tool"></i>Tools</h4><p class="small">Normal code functions the agent can call: search past claims, find duplicates, compare averages, check dates.</p></div>
+        <div class="concept"><h4><i data-ic="eye"></i>Reflection</h4><p class="small">The Decision agent writes a draft, then critiques it ("did I miss anything?") and may change it.</p>
+          <div class="mini-diagram"><span>Draft</span><b>→</b><span>Critique</span><b>→</b><span>Final</span></div></div>
+        <div class="concept"><h4><i data-ic="branch"></i>Conditional &amp; parallel edges</h4><p class="small">No amount? Jump straight to NEEDS_INFO. Policy and Fraud don't depend on each other, so they run <b>at the same time</b>.</p></div>
+        <div class="concept"><h4><i data-ic="layers"></i>State &amp; checkpoints</h4><p class="small">One shared <b>state</b> object moves through the graph. A checkpoint is saved after every node, and you can time-travel through them.</p></div>
+        <div class="concept"><h4><i data-ic="shield"></i>Guardrails</h4><p class="small">Hard rules in code the AI cannot break: no auto-approval above ₹10,000, for high risk, or after a prompt-injection attempt.</p></div>
+        <div class="concept"><h4><i data-ic="user"></i>Human-in-the-loop</h4><p class="small">Escalated claims wait in <b>Claims &amp; review</b> until a manager approves or rejects them.</p></div>
+        <div class="concept"><h4><i data-ic="star"></i>LLM-as-a-Judge</h4><p class="small">A second LLM grades the decision on faithfulness, grounding, quality and clarity, which is automatic quality monitoring.</p></div>
+      </div>
+    </div>
+
+    <div class="card mt">
+      <div class="eyebrow">RAG in 5 steps (used by the Policy agent)</div>
+      <p class="lead mt-s"><b>RAG = Retrieval-Augmented Generation.</b> Before the AI answers, we find the right pages of the rule book and give only those to it, like an open-book exam.</p>
+      <div class="rag-steps mt">
+        <div class="rag-step"><div class="num">1</div><h4>Chunk</h4><p>Each policy file is split into one chunk per clause (e.g. <b>TRV-3</b> cab limit).</p></div>
+        <div class="rag-step"><div class="num">2</div><h4>Embed</h4><p>Each chunk becomes a vector: TF-IDF word weights (keyword) or an embedding (meaning).</p></div>
+        <div class="rag-step"><div class="num">3</div><h4>Retrieve</h4><p>The claim becomes a vector too; we keep the top-K most similar chunks (cosine similarity).</p></div>
+        <div class="rag-step"><div class="num">4</div><h4>Augment</h4><p>Only those clauses are pasted into the prompt, with their IDs.</p></div>
+        <div class="rag-step"><div class="num">5</div><h4>Generate + verify</h4><p>The LLM must cite clause IDs; code removes any citation that was not retrieved.</p></div>
+      </div>
+      <p class="small muted mt">Extras you can switch on: <b>query rewriting</b> (LLM improves the search words), <b>LLM re-ranking</b> (LLM re-orders the candidates), <b>hybrid search</b> (keyword + dense). Try them in the <a href="#" data-goto="rag">RAG lab</a>.</p>
+    </div>
+
+    <div class="card mt">
+      <div class="eyebrow">Simple glossary</div>
+      <dl class="glossary">
+        <dt>LLM</dt><dd>Large Language Model, the "brain" that reads and writes text (Gemini, GPT, Claude, Llama).</dd>
+        <dt>Prompt</dt><dd>The instructions + data we send to the LLM. Every agent card shows its exact prompt.</dd>
+        <dt>Token</dt><dd>A piece of a word (~4 characters). Price, speed and limits are counted in tokens.</dd>
+        <dt>Temperature</dt><dd>Randomness. 0 = same answer every time; higher = more creative and varied.</dd>
+        <dt>Top-P / Top-K</dt><dd>Limit which next words the model may pick from (the most likely K, or the most likely ones adding up to P).</dd>
+        <dt>Structured output</dt><dd>We ask for JSON so the next agent can read the answer reliably.</dd>
+        <dt>Embedding</dt><dd>A list of numbers representing the meaning of a text; similar meaning = close vectors.</dd>
+        <dt>Hallucination</dt><dd>The model inventing facts. We fight it with RAG, citations and checks.</dd>
+        <dt>Prompt injection</dt><dd>Text that tries to give the AI new orders ("ignore the rules"). Our guard detects it.</dd>
+        <dt>PII</dt><dd>Personal data (phone, email, PAN…). Masked before it leaves your computer.</dd>
+        <dt>Orchestrator</dt><dd>The code that decides which agent runs when, like LangGraph's graph.</dd>
+        <dt>Caching</dt><dd>Re-using the answer to an identical request: 0 ms, 0 tokens.</dd>
+      </dl>
+    </div>
+  </section>
+
+  <!-- ============================================================ CONCEPT MAP -->
+  <section class="page" id="page-concepts">
+    <div class="card">
+      <div class="card-head"><div><div class="eyebrow">Syllabus → app</div><h2 style="margin:0">Where to see every concept</h2>
+        <div class="sub">Topic numbers match your GenAI syllabus and the Agentic AI track. Click "Open" to jump to the place where you can try it.</div></div>
+        <div class="right"><input type="search" id="conceptSearch" placeholder="Filter topics…" style="width:220px"></div></div>
+      <div id="conceptMap"></div>
+    </div>
+  </section>
+
+  <!-- ============================================================ LIVE RUN -->
+  <section class="page" id="page-run">
+    <div class="card">
+      <div class="card-head">
+        <div><div class="eyebrow">Live agent graph</div><h3 style="margin:0">Watch the agents work</h3></div>
+        <div class="right"><span class="pill gray" id="liveTimer">idle</span></div>
+      </div>
+      <div class="flow-wrap" id="liveFlow"></div>
+    </div>
+
+    <div class="run-layout mt">
+      <div class="sticky">
+        <div class="card form-card">
+          <div class="eyebrow">Submit an expense</div>
+          <p class="small muted">Write it any way you like, the way an employee would.</p>
+          <label class="lbl" for="empInput">Employee name</label>
+          <input type="text" id="empInput" list="empList" placeholder="e.g. Rahul Sharma" maxlength="80">
+          <datalist id="empList"></datalist>
+          <label class="lbl" for="claimText">Expense description</label>
+          <textarea id="claimText" maxlength="2000" placeholder="e.g. Uber from office to client site at BKC yesterday, ₹640, meeting with HDFC team"></textarea>
+          <label class="check mt-s"><input type="checkbox" id="receiptBox"> Receipt / bill attached</label>
+          <button class="btn lg block mt" id="submitBtn"><i data-ic="play"></i>Run the agents</button>
+          <div class="banner warn mt-s hidden" id="setupBanner"><i data-ic="alert"></i><div><b>No LLM API key yet.</b> The agents need one to think.
+            <a href="#" id="setupLink">See the 2-minute setup →</a></div></div>
+          <div class="mt">
+            <div class="tiny muted" style="margin-bottom:6px">Examples (click, then edit anything):</div>
+            <div class="chips" id="exampleChips"></div>
+          </div>
+        </div>
+        <div class="card mt" id="settingsCard">
+          <div class="card-head" style="margin-bottom:4px">
+            <div><div class="eyebrow">Run settings</div><h3 style="margin:0">Turn the knobs</h3>
+              <div class="sub">Change one thing, run the same claim again, compare.</div></div>
+            <div class="right"><button class="btn ghost sm" id="resetSettings" title="Back to defaults"><i data-ic="undo"></i>Reset</button></div>
+          </div>
+          <div class="settings-summary" id="settingsSummary"></div>
+          <div id="settingsPanel"></div>
+        </div>
+      </div>
+
+      <div>
+        <div id="liveError"></div>
+        <div id="liveResults"><div class="card empty"><i data-ic="play"></i><p class="mt-s">Submit an expense to watch the agents work.<br>Each agent's result, prompt and data appear here, step by step.</p></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================ CLAIMS -->
+  <section class="page" id="page-claims">
+    <div class="card">
+      <div class="card-head">
+        <div><div class="eyebrow">Human-in-the-loop</div><h2 style="margin:0">Claims &amp; manager review</h2>
+          <div class="sub">Claims marked <span class="pill warn">PENDING_REVIEW</span> were escalated. You are the manager: open one and approve or reject it.</div></div>
+      </div>
+      <div class="stats" id="historyStats"></div>
+      <div class="toolbar mt">
+        <input type="search" id="claimSearch" placeholder="Search employee, text, vendor…" style="width:260px">
+        <select id="statusFilter"><option value="">All statuses</option><option>PENDING_REVIEW</option><option>APPROVED</option>
+          <option>REJECTED</option><option>NEEDS_INFO</option></select>
+        <div style="margin-left:auto" class="row">
+          <a class="btn ghost sm" href="/api/claims.csv"><i data-ic="download"></i>Export CSV</a>
+          <button class="btn ghost sm" id="refreshClaims"><i data-ic="refresh"></i>Refresh</button>
+          <button class="btn ghost sm" id="resetDemo"><i data-ic="undo"></i>Reset demo data</button>
+        </div>
+      </div>
+      <div style="overflow:auto" class="mt"><table id="historyTable"></table></div>
+    </div>
+  </section>
+
+  <!-- ============================================================ RAG LAB -->
+  <section class="page" id="page-rag">
+    <div class="card">
+      <div class="card-head"><div><div class="eyebrow">RAG lab</div><h2 style="margin:0">Search the policy like the agent does</h2>
+        <div class="sub">See how text becomes numbers, then which clauses come back and why. Change the method and sliders and search again.</div></div></div>
+      <div class="row">
+        <input type="search" id="ragQuery" placeholder="e.g. dinner with clients, hotel in Pune, gym membership…" style="flex:1;min-width:240px">
+        <button class="btn" id="ragSearchBtn"><i data-ic="search"></i>Search</button>
+      </div>
+      <div class="chips mt-s" id="ragExamples"></div>
+      <div class="grid g4 mt" id="ragControls"></div>
+    </div>
+    <div class="grid g2 mt">
+      <div class="card"><div class="eyebrow">Step 1-2 · Text → tokens → vector</div><div id="ragExplain" class="mt-s"><p class="muted small">Run a search to see the query broken into tokens and turned into a TF-IDF vector.</p></div></div>
+      <div class="card"><div class="eyebrow">Step 3 · Retrieved clauses</div><div id="ragResults" class="mt-s"><p class="muted small">Results appear here with their similarity scores.</p></div></div>
+    </div>
+    <div class="card mt">
+      <div class="card-head"><div><div class="eyebrow">Knowledge base</div><h3 style="margin:0">Policy library</h3>
+        <div class="sub">These Markdown files are the documents RAG searches. Add or edit one: it is re-indexed instantly and used by the next claim.</div></div>
+        <div class="right"><button class="btn ghost sm" id="newPolicyBtn"><i data-ic="plus"></i>Add policy</button></div></div>
+      <div class="policy-layout">
+        <div id="docList"></div>
+        <div>
+          <div id="docView" class="md"></div>
+          <div id="policyEditor" class="hidden">
+            <p class="small muted">Each rule needs a heading like <code>## ABC-1: Title</code> followed by its text.</p>
+            <label class="lbl">File name</label><input type="text" id="polFile" maxlength="80">
+            <label class="lbl">Content (Markdown)</label><textarea id="polContent" style="min-height:280px;font-family:var(--mono);font-size:13px"></textarea>
+            <div class="row mt"><button class="btn" id="savePolicy"><i data-ic="check"></i>Save &amp; re-index</button><button class="btn ghost" id="cancelPolicy">Cancel</button></div>
+            <div id="polMsg" class="mt-s small"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================ PLAYGROUND -->
+  <section class="page" id="page-playground">
+    <div class="grid g2">
+      <div class="card">
+        <div class="eyebrow">How the next word is chosen</div>
+        <h3>Sampling visualiser <span class="tiny muted">(syllabus 54-55)</span></h3>
+        <p class="small muted">An LLM writes one token at a time. For the sentence below it has a probability for every possible next word.
+          Move the sliders and watch which words stay possible. This is real maths (softmax with temperature, then top-K and top-P filters).</p>
+        <div class="masked">"Your expense claim has been …"</div>
+        <div id="probBars" class="mt"></div>
+        <div class="row mt"><button class="btn ghost sm" id="sampleOnce"><i data-ic="dice"></i>Sample a word</button><span class="small" id="sampleOut"></span></div>
+      </div>
+      <div class="card">
+        <div class="eyebrow">Parameters</div>
+        <h3>Generation settings</h3>
+        <div id="playControls"></div>
+        <div class="row mt-s"><span class="tiny muted">Presets:</span>
+          <button class="chip" data-preset="0,1,0">Deterministic (T=0)</button>
+          <button class="chip" data-preset="0.7,0.95,40">Balanced (T=0.7)</button>
+          <button class="chip" data-preset="1.6,1,0">Creative (T=1.6)</button></div>
+      </div>
+    </div>
+    <div class="card mt">
+      <div class="card-head"><div><div class="eyebrow">Real LLM</div><h3 style="margin:0">Run the same prompt several times</h3>
+        <div class="sub">With temperature 0 the answers are (almost) identical. Raise it and they start to differ. Small Max tokens cuts the answer.</div></div></div>
+      <div class="grid g2">
+        <div><label class="lbl">System prompt (the role)</label><textarea id="pgSystem" style="min-height:70px">You are a friendly finance assistant for an Indian company. Answer in at most 2 sentences.</textarea></div>
+        <div><label class="lbl">User prompt</label><textarea id="pgPrompt" style="min-height:70px">Write a short, friendly message telling an employee that their ₹14,500 client dinner claim needs manager approval.</textarea></div>
+      </div>
+      <div class="row mt">
+        <div class="chips" id="pgExamples"></div>
+        <div style="margin-left:auto" class="row"><span class="small">Runs</span>
+          <div class="seg" id="pgN"><button>1</button><button class="on">3</button><button>5</button></div>
+          <button class="btn" id="pgRun"><i data-ic="play"></i>Run</button></div>
+      </div>
+      <div id="pgError"></div>
+      <div id="pgOut" class="grid g3 mt"></div>
+      <div id="pgSummary" class="mt-s small muted"></div>
+    </div>
+  </section>
+
+  </div>
+</div>
+</div>
+
+<div class="modal hidden" id="modal"><div class="card" id="modalBody"></div></div>
+
+<script src="static/js/core.js"></script>
+<script src="static/js/flow.js"></script>
+<script src="static/js/cards.js"></script>
+<script src="static/js/learn.js"></script>
+<script src="static/js/run.js"></script>
+<script src="static/js/claims.js"></script>
+<script src="static/js/labs.js"></script>
+<script src="static/js/main.js"></script>
+</body>
+</html>
