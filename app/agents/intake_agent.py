@@ -10,6 +10,8 @@ import json
 from datetime import date, datetime
 
 from app import config
+from app.agents.guard import wrap_untrusted
+from app.agents.prompting import UNTRUSTED_NOTE, apply_style, reasoning_of
 from app.llm import LLMClient
 
 SYSTEM_PROMPT = f"""You are the Intake & Extraction Agent in a company expense approval system.
@@ -44,20 +46,38 @@ Reply with ONLY this JSON object:
 }}"""
 
 
-def run(llm: LLMClient, raw_text: str, employee: str = "", receipt_attached: bool = False) -> dict:
+EXAMPLES = [
+    ("Today's date: 2026-03-10\nEmployee: Neha\nText: Ola cab airport to hotel yesterday Rs 820, bill attached",
+     {"employee": "Neha", "amount": 820, "currency": "INR", "vendor": "Ola", "expense_date": "2026-03-09",
+      "category": "travel", "description": "Cab from airport to hotel", "business_purpose": None, "city": None,
+      "attendees": None, "nights": None, "receipt_attached": True, "missing_fields": ["business_purpose"],
+      "summary": "Ola cab from airport to hotel for Rs 820."}),
+    ("Today's date: 2026-03-10\nEmployee: Ravi\nText: Lunch with 3 people from Wipro to discuss renewal, 4,200",
+     {"employee": "Ravi", "amount": 4200, "currency": "INR", "vendor": None, "expense_date": None,
+      "category": "client_entertainment", "description": "Client lunch with Wipro", "business_purpose":
+      "Discuss renewal", "city": None, "attendees": 4, "nights": None, "receipt_attached": None,
+      "missing_fields": ["vendor", "expense_date"], "summary": "Client lunch with Wipro (4 people) for Rs 4,200."}),
+]
+
+
+def run(llm: LLMClient, raw_text: str, employee: str = "", receipt_attached: bool = False,
+        style: str = "zero_shot", llm_text: str | None = None) -> dict:
+    """raw_text = what the employee typed, llm_text = the guarded (PII-masked) version sent to the LLM."""
     today = date.today().isoformat()
     user_prompt = (
         f"Today's date: {today}\n"
         f"Employee name from the form: {employee or 'not given'}\n"
         f"Receipt checkbox ticked on the form: {'yes' if receipt_attached else 'no'}\n\n"
-        f"Expense claim text:\n\"\"\"{raw_text}\"\"\""
+        f"Expense claim text:\n{wrap_untrusted(llm_text if llm_text is not None else raw_text)}"
     )
-    data = llm.ask_json(SYSTEM_PROMPT, user_prompt)
+    system = apply_style(f"{SYSTEM_PROMPT}\n\n{UNTRUSTED_NOTE}", style, EXAMPLES)
+    data = llm.ask_json(system, user_prompt)
     extracted, notes = normalise(data, raw_text, employee, receipt_attached)
     return {
         "extracted": extracted,
         "notes": notes,
-        "prompt_preview": user_prompt,
+        "reasoning_steps": reasoning_of(data),
+        "prompt_preview": f"SYSTEM:\n{system}\n\nUSER:\n{user_prompt}",
         "llm_raw": data,
     }
 

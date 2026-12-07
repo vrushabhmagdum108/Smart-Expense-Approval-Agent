@@ -8,6 +8,7 @@ Usage:
 """
 import argparse
 import json
+import logging
 import sys
 
 from app import database
@@ -27,6 +28,7 @@ def main() -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")   # so the rupee sign prints on Windows
 
+    logging.getLogger().addHandler(logging.NullHandler())   # keep the terminal output clean
     database.init_db()
     store.build()
     try:
@@ -43,7 +45,9 @@ def main() -> int:
             print(f"... {event['agent']} agent working")
         elif kind == "agent_done":
             out = event["output"]
-            print(f"[done] {event['agent']} agent ({event['ms']} ms)")
+            trace = event.get("trace", {})
+            print(f"[done] {event['agent']} agent ({event['ms']} ms, "
+                  f"{trace.get('tokens_in', 0) + trace.get('tokens_out', 0)} tokens)")
             if args.json:
                 print(json.dumps({k: v for k, v in out.items() if k != "prompt_preview"},
                                  indent=2, ensure_ascii=False, default=str))
@@ -65,7 +69,9 @@ def main() -> int:
             print(f"ERROR in {event['agent']} agent: {event['message']}")
             return 1
         elif kind == "final":
-            print(f"\nSaved as claim #{event['claim_id']} -> {event['status']} ({event['total_ms']} ms)")
+            print(f"\nSaved as claim #{event['claim_id']} -> {event['status']} "
+                  f"({event['total_ms']} ms, {event['llm_calls']} LLM calls, "
+                  f"{event['tokens_in'] + event['tokens_out']} tokens)")
     return 0
 
 
