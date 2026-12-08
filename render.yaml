@@ -1,0 +1,19 @@
+# Render.com Blueprint: deploys the Python app (agents + voice-call API) for free.
+# Render -> New -> Blueprint -> pick this repo. It asks for GEMINI_API_KEY.
+services:
+  - type: web
+    name: expense-approval-agent
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: LLM_PROVIDER
+        value: gemini
+      - key: GEMINI_API_KEY
+        sync: false          # you paste it in the Render dashboard (kept secret)
+      - key: VOICE_SECRET
+        generateValue: true  # random password the phone agent must send

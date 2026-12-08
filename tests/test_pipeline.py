@@ -525,3 +525,29 @@ def test_csv_export(client):
     assert res.status_code == 200 and "attachment" in res.headers["content-disposition"]
     lines = res.content.decode("utf-8-sig").splitlines()
     assert lines[0].startswith("id,created_at,employee") and len(lines) == 12
+
+
+# ------------------------------------------------------------------ voice call API
+def test_voice_endpoints(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    import app.main as main
+    import app.voice as voice
+    fake = FakeLLM(intake=intake_reply(640, "travel", "Uber", 1))
+    fake.replies["answer an employee's question"] = {"answer": "Hotels in metro cities are up to ₹7,000 per night (LDG-1).",
+                                                     "cited": ["LDG-1", "XYZ-1"]}
+    monkeypatch.setattr(voice, "_llm", lambda: fake)
+    with TestClient(main.app) as c:
+        r = c.post("/api/voice/submit_claim", json={"name": "submit_claim", "args": {
+            "employee_name": "Rahul Sharma", "description": "Uber to client office yesterday 640", "receipt_attached": "yes"}}).json()
+        assert r["decision"] == "APPROVE" and "approved" in r["result"].lower() and str(r["claim_id"]) in r["result"]
+        assert database.get_claim(r["claim_id"])["status"] == "APPROVED"          # saved like the web app
+        q = c.post("/api/voice/policy_question", json={"args": {"question": "hotel limit in Mumbai?"}}).json()
+        assert "LDG-1" in q["result"] and q["cited"] == ["LDG-1"] and "₹" not in q["result"]
+        s = c.post("/api/voice/claim_status", json={"args": {"claim_id": str(r["claim_id"])}}).json()
+        assert "approved" in s["result"]
+        assert "no claims" in c.post("/api/voice/pending_claims", json={}).json()["result"]
+        assert "already" in c.post("/api/voice/review_claim", json={"args": {"claim_id": r["claim_id"], "action": "reject"}}).json()["result"]
+        monkeypatch.setenv("VOICE_SECRET", "s3cret")
+        assert c.post("/api/voice/pending_claims", json={}).status_code == 401
+        assert c.post("/api/voice/pending_claims", json={}, headers={"X-Voice-Secret": "s3cret"}).status_code == 200
