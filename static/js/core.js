@@ -223,11 +223,18 @@ function openKeys() {
           Dense/hybrid RAG search is available in the local version.</div></div></div>
     </div>`);
   $$("#provSeg button").forEach(b => b.onclick = () => { K.setProvider(b.dataset.p); $$("#provSeg button").forEach(x => x.classList.toggle("on", x === b)); checkHealth(); });
-  wireTest(() => ({provider: K.provider()}));
-  $("#saveKeys").onclick = () => {
+  const saveTyped = () => {      // save whatever was pasted (spaces / quotes removed)
     const upd = {};
-    ["gemini", "groq"].forEach(p => { const v = $(`#key-${p}`).value.trim(); if (v) upd[p] = v; });
-    K.save(upd); toast(Object.keys(upd).length ? "Key saved in this browser" : "Nothing to save"); checkHealth(); $("#testConnBtn").click();
+    ["gemini", "groq"].forEach(p => { const v = $(`#key-${p}`).value.trim().replace(/^["']|["']$/g, "").trim(); if (v) upd[p] = v; });
+    if (Object.keys(upd).length) {
+      K.save(upd);
+      Object.keys(upd).forEach(p => { const i = $(`#key-${p}`); i.value = ""; i.placeholder = "•••••••• (saved) - paste to replace";
+        i.closest("div").previousElementSibling.querySelector(".tiny").textContent = "saved in this browser"; });
+      toast("Key saved in this browser");
+    }
+    return Object.keys(upd).length;
   };
+  wireTest(() => { saveTyped(); return {provider: K.provider()}; });
+  $("#saveKeys").onclick = () => { if (!saveTyped()) toast("Paste a key in the box first"); checkHealth(); $("#testConnBtn").click(); };
   $("#clearKeys").onclick = () => { K.clear(); toast("Saved keys removed from this browser"); closeModal(); checkHealth(); };
 }
