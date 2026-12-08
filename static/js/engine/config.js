@@ -7,7 +7,7 @@
    stored only in your own browser.
    ===================================================================== */
 window.ENGINE_CONFIG = {
-  GEMINI_API_KEY: "AQ.Ab8RN6I-mdDWcLV2P6SweHbdBK8uBkjqu_Zq0CSBrey4ULsUAw",
+  GEMINI_API_KEY: "",
   GROQ_API_KEY: "",
   DEFAULT_PROVIDER: "gemini",
 };
