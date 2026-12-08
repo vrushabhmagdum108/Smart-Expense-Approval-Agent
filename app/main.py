@@ -24,6 +24,7 @@ from app.llm import (LLMClient, LLMError, approx_tokens, clear_cache, configured
 from app.orchestrator import run_pipeline
 from app.rag import split_into_chunks, store
 from app.settings import GenParams, RagSettings, RunSettings
+from app.voice import router as voice_router
 
 APP_VERSION = "2.0.0"
 log = logging.getLogger("server")
@@ -46,6 +47,7 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(title="Smart Expense Approval Agent", version=APP_VERSION, lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=config.STATIC_DIR), name="static")
+app.include_router(voice_router)   # phone-call agent tools (see app/voice.py)
 
 
 def get_llm(settings: RunSettings | None = None) -> LLMClient:
